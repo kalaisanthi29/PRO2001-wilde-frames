@@ -77,7 +77,9 @@ const filteredAnimals =
     ))}
   </select>
 </div>
-<section className="animal-gallery">
+<p className="results-count">
+  Showing {filteredAnimals.length} animals
+</p><section className="animal-gallery">
         {filteredAnimals.map((animal) => (
           <article
   className="animal-card"
