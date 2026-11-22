@@ -1,37 +1,76 @@
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap');
+
+* {
+  box-sizing: border-box;
+}
 
 body {
-  font-family: 'Open Sans';
-  line-height: 180%;
   margin: 0;
-  background-image: url('/animal-images/alligator.webp');
-  background-attachment: fixed;
-  background-size: cover;
-}
-
-h1 {
-  line-height: 110%;
-  margin-top: 0;
-}
-
-a {
-  color: #2855b8;
-}
-
-li {
-  margin-bottom: 10px;
+  font-family: Arial, sans-serif;
+  background-color: #f7f6f2;
+  color: #252525;
 }
 
 #root {
-  background-color: rgba(255, 255, 255, 0.95);
-  margin: 40px auto;
-  padding: 20px;
-  font-size: 18px;
-  max-width: 800px;
-  border-radius: 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 30px 20px;
 }
 
-pre {
-  white-space: pre-wrap;
-  word-wrap: break-word;
+h1 {
+  text-align: center;
+  font-size: 36px;
+  margin-bottom: 10px;
+}
+
+main > p {
+  text-align: center;
+  color: #666;
+  margin-bottom: 40px;
+}
+
+.animal-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.animal-card {
+  background-color: white;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.animal-card img {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+}
+
+.animal-card h2 {
+  font-size: 20px;
+  margin: 16px 16px 5px;
+}
+
+.animal-card p {
+  color: #666;
+  font-size: 14px;
+  margin: 0 16px 20px;
+}
+
+@media (max-width: 768px) {
+  .animal-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .animal-gallery {
+    grid-template-columns: 1fr;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
 }
