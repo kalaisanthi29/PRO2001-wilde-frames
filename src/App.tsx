@@ -12,6 +12,7 @@ type Animal = {
 
 export default function App() {
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("All");
 
 const categories = [
@@ -33,7 +34,29 @@ const filteredAnimals =
       .catch((error) => console.error("Error loading animals:", error));
   }, []);
 
+  if (selectedAnimal) {
   return (
+    <main>
+     <button
+  className="back-button"
+  onClick={() => setSelectedAnimal(null)}
+>
+  ← Back to gallery
+</button>
+
+      <h1>{selectedAnimal.name}</h1>
+
+      <img
+        src={`/animal-images/${selectedAnimal.slug}.webp`}
+        alt={selectedAnimal.name}
+        style={{ width: "100%", maxWidth: "500px" }}
+      />
+
+      <p>{selectedAnimal.description}</p>
+      <p>Category: {selectedAnimal.category}</p>
+    </main>
+  );
+}return (
     <main>
       <h1>Wilde Frames</h1>
       <p>Discover beautiful animal photography for your home.</p>
@@ -56,7 +79,11 @@ const filteredAnimals =
 </div>
 <section className="animal-gallery">
         {filteredAnimals.map((animal) => (
-          <article className="animal-card" key={animal.id}>
+          <article
+  className="animal-card"
+  key={animal.id}
+  onClick={() => setSelectedAnimal(animal)}
+>
             <img
               src={`/animal-images/${animal.slug}.webp`}
               alt={animal.name}

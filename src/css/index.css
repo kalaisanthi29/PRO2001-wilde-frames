@@ -74,3 +74,24 @@ main > p {
     font-size: 28px;
   }
 }
+
+
+.back-button {
+  background-color: #315c46;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  margin-bottom: 30px;
+}
+
+.back-button:hover {
+  background-color: #244735;
+}
+
+.back-button:focus-visible {
+  outline: 3px solid #d4a84b;
+  outline-offset: 3px;
+}
