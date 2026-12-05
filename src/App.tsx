@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 type Animal = {
@@ -10,82 +9,265 @@ type Animal = {
   imageAspectRatio: number;
 };
 
+type FrameSpecification = {
+  id: string;
+  name: string;
+  slug: string;
+  frameWidthCm: number;
+  frameHeightCm: number;
+  imageAreaWidthCm: number;
+  imageAreaHeightCm: number;
+  matOpeningWidthCm: number;
+  matOpeningHeightCm: number;
+  description: string;
+};
+
+type FrameMaterial = {
+  id: string;
+  name: string;
+  material: string;
+  color: string;
+  style: string;
+  slug: string;
+  priceMultiplier: number;
+  cssBackground: string;
+};
+
+type FramePrice = {
+  frameSpecId: string;
+  basePrice: number;
+};
+
 export default function App() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("All");
 
-const categories = [
-  "All",
-  ...new Set(animals.map((animal) => animal.category)),
-];
+  const [frameSpecifications, setFrameSpecifications] =
+    useState<FrameSpecification[]>([]);
 
-const filteredAnimals =
-  selectedCategory === "All"
-    ? animals
-    : animals.filter(
-        (animal) => animal.category === selectedCategory
-      );
+  const [frameMaterials, setFrameMaterials] =
+    useState<FrameMaterial[]>([]);
+
+  const [framePrices, setFramePrices] =
+    useState<FramePrice[]>([]);
+
+  const [selectedFrameId, setSelectedFrameId] = useState("");
+  const [selectedMaterialId, setSelectedMaterialId] = useState("");
+
+  const selectedFrame = frameSpecifications.find(
+    (frame) => frame.id === selectedFrameId
+  );
+
+  const selectedMaterial = frameMaterials.find(
+    (material) => material.id === selectedMaterialId
+  );
+
+  const selectedPrice = framePrices.find(
+    (price) => price.frameSpecId === selectedFrameId
+  );
+
+  const finalPrice =
+    selectedPrice && selectedMaterial
+      ? selectedPrice.basePrice * selectedMaterial.priceMultiplier
+      : null;
+
+  const categories = [
+    "All",
+    ...new Set(animals.map((animal) => animal.category)),
+  ];
+
+  const filteredAnimals =
+    selectedCategory === "All"
+      ? animals
+      : animals.filter(
+          (animal) => animal.category === selectedCategory
+        );
 
   useEffect(() => {
-    fetch("/json/animals.json")
+    fetch("/api/en/animals")
       .then((response) => response.json())
       .then((data: Animal[]) => setAnimals(data))
       .catch((error) => console.error("Error loading animals:", error));
+
+    fetch("/api/en/frameSpecifications")
+      .then((response) => response.json())
+      .then((data: FrameSpecification[]) => {
+        setFrameSpecifications(data);
+        setSelectedFrameId(data[0]?.id ?? "");
+      })
+      .catch((error) => console.error("Error loading frames:", error));
+
+    fetch("/api/en/frameMaterials")
+      .then((response) => response.json())
+      .then((data: FrameMaterial[]) => {
+        setFrameMaterials(data);
+        setSelectedMaterialId(data[0]?.id ?? "");
+      })
+      .catch((error) => console.error("Error loading materials:", error));
+
+    fetch("/api/framePricing")
+      .then((response) => response.json())
+      .then((data: FramePrice[]) => setFramePrices(data))
+      .catch((error) => console.error("Error loading prices:", error));
   }, []);
 
   if (selectedAnimal) {
+    return (
+      <main>
+        <button
+          className="back-button"
+          onClick={() => setSelectedAnimal(null)}
+        >
+          ← Back to gallery
+        </button>
+
+        <h1>{selectedAnimal.name}</h1>
+
+        <div
+          className="frame-preview"
+          style={{
+            width: selectedFrame
+              ? `${selectedFrame.frameWidthCm * 6}px`
+              : "300px",
+            maxWidth: "100%",
+            padding: "12px",
+            boxSizing: "border-box",
+            background:
+              selectedMaterial?.cssBackground ?? "#222",
+            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
+          }}
+        >
+          <img
+            src={`/animal-images/${selectedAnimal.slug}.webp`}
+            alt={selectedAnimal.name}
+            style={{
+              display: "block",
+              width: "100%",
+              height: "auto",
+              aspectRatio: selectedFrame
+                ? selectedFrame.imageAreaWidthCm /
+                  selectedFrame.imageAreaHeightCm
+                : selectedAnimal.imageAspectRatio,
+              objectFit: "cover",
+            }}
+          />
+        </div>
+
+        <p>{selectedAnimal.description}</p>
+        <p>Category: {selectedAnimal.category}</p>
+
+        <section className="frame-options">
+          <h2>Customise your frame</h2>
+
+          <div>
+            <label htmlFor="frame-size">Frame size: </label>
+
+            <select
+              id="frame-size"
+              value={selectedFrameId}
+              onChange={(event) =>
+                setSelectedFrameId(event.target.value)
+              }
+            >
+              {frameSpecifications.map((frame) => (
+                <option key={frame.id} value={frame.id}>
+                  {frame.name} ({frame.frameWidthCm} ×{" "}
+                  {frame.frameHeightCm} cm)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedFrame && (
+            <div className="frame-details">
+              <p>{selectedFrame.description}</p>
+
+              <p>
+                Frame dimensions: {selectedFrame.frameWidthCm} ×{" "}
+                {selectedFrame.frameHeightCm} cm
+              </p>
+
+              <p>
+                Image area: {selectedFrame.imageAreaWidthCm} ×{" "}
+                {selectedFrame.imageAreaHeightCm} cm
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="frame-material">
+              Frame material:{" "}
+            </label>
+
+            <select
+              id="frame-material"
+              value={selectedMaterialId}
+              onChange={(event) =>
+                setSelectedMaterialId(event.target.value)
+              }
+            >
+              {frameMaterials.map((material) => (
+                <option key={material.id} value={material.id}>
+                  {material.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {selectedMaterial && (
+            <div className="material-details">
+              <p>Material: {selectedMaterial.material}</p>
+              <p>Colour: {selectedMaterial.color}</p>
+              <p>Style: {selectedMaterial.style}</p>
+            </div>
+          )}
+
+          <div className="price-details" aria-live="polite">
+            <h2>
+              Price:{" "}
+              {finalPrice !== null
+                ? finalPrice.toFixed(2)
+                : "Unavailable"}
+            </h2>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
-    <main>
-     <button
-  className="back-button"
-  onClick={() => setSelectedAnimal(null)}
->
-  ← Back to gallery
-</button>
-
-      <h1>{selectedAnimal.name}</h1>
-
-      <img
-        src={`/animal-images/${selectedAnimal.slug}.webp`}
-        alt={selectedAnimal.name}
-        style={{ width: "100%", maxWidth: "500px" }}
-      />
-
-      <p>{selectedAnimal.description}</p>
-      <p>Category: {selectedAnimal.category}</p>
-    </main>
-  );
-}return (
     <main>
       <h1>Wilde Frames</h1>
       <p>Discover beautiful animal photography for your home.</p>
 
-      
-<div className="category-filter">
-  <label htmlFor="category">Filter by category: </label>
+      <div className="category-filter">
+        <label htmlFor="category">Filter by category: </label>
 
-  <select
-    id="category"
-    value={selectedCategory}
-    onChange={(event) => setSelectedCategory(event.target.value)}
-  >
-    {categories.map((category) => (
-      <option key={category} value={category}>
-        {category}
-      </option>
-    ))}
-  </select>
-</div>
-<p className="results-count">
-  Showing {filteredAnimals.length} animals
-</p><section className="animal-gallery">
+        <select
+          id="category"
+          value={selectedCategory}
+          onChange={(event) => setSelectedCategory(event.target.value)}
+        >
+          {categories.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <p className="results-count">
+        Showing {filteredAnimals.length} animals
+      </p>
+
+      <section className="animal-gallery">
         {filteredAnimals.map((animal) => (
           <article
-  className="animal-card"
-  key={animal.id}
-  onClick={() => setSelectedAnimal(animal)}
->
+            className="animal-card"
+            key={animal.id}
+            onClick={() => setSelectedAnimal(animal)}
+          >
             <img
               src={`/animal-images/${animal.slug}.webp`}
               alt={animal.name}
