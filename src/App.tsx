@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 type Animal = {
@@ -54,6 +55,7 @@ export default function App() {
 
   const [selectedFrameId, setSelectedFrameId] = useState("");
   const [selectedMaterialId, setSelectedMaterialId] = useState("");
+  const [withMat, setWithMat] = useState(false);
 
   const selectedFrame = frameSpecifications.find(
     (frame) => frame.id === selectedFrameId
@@ -67,9 +69,12 @@ export default function App() {
     (price) => price.frameSpecId === selectedFrameId
   );
 
+  // Adding a mat increases the frame price by 20%.
   const finalPrice =
     selectedPrice && selectedMaterial
-      ? selectedPrice.basePrice * selectedMaterial.priceMultiplier
+      ? selectedPrice.basePrice *
+        selectedMaterial.priceMultiplier *
+        (withMat ? 1.2 : 1)
       : null;
 
   const categories = [
@@ -131,27 +136,53 @@ export default function App() {
               ? `${selectedFrame.frameWidthCm * 6}px`
               : "300px",
             maxWidth: "100%",
-            padding: "12px",
+            aspectRatio: selectedFrame
+              ? selectedFrame.frameWidthCm /
+                selectedFrame.frameHeightCm
+              : selectedAnimal.imageAspectRatio,
             boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
             background:
               selectedMaterial?.cssBackground ?? "#222",
             boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
           }}
         >
-          <img
-            src={`/animal-images/${selectedAnimal.slug}.webp`}
-            alt={selectedAnimal.name}
+          <div
             style={{
-              display: "block",
-              width: "100%",
-              height: "auto",
+              width: selectedFrame
+                ? `${(selectedFrame.imageAreaWidthCm /
+                    selectedFrame.frameWidthCm) * 100}%`
+                : "92%",
               aspectRatio: selectedFrame
                 ? selectedFrame.imageAreaWidthCm /
                   selectedFrame.imageAreaHeightCm
                 : selectedAnimal.imageAspectRatio,
-              objectFit: "cover",
+              backgroundColor: withMat ? "#f8f8f4" : "#222",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
             }}
-          />
+          >
+            <img
+              src={`/animal-images/${selectedAnimal.slug}.webp`}
+              alt={selectedAnimal.name}
+              style={{
+                display: "block",
+                width: withMat && selectedFrame
+                  ? `${(selectedFrame.matOpeningWidthCm /
+                      selectedFrame.imageAreaWidthCm) * 100}%`
+                  : "100%",
+                height: withMat && selectedFrame
+                  ? `${(selectedFrame.matOpeningHeightCm /
+                      selectedFrame.imageAreaHeightCm) * 100}%`
+                  : "100%",
+                objectFit: "cover",
+              }}
+            />
+          </div>
         </div>
 
         <p>{selectedAnimal.description}</p>
@@ -223,6 +254,27 @@ export default function App() {
             </div>
           )}
 
+          <div className="mat-options">
+            <label htmlFor="with-mat">
+              <input
+                id="with-mat"
+                type="checkbox"
+                checked={withMat}
+                onChange={(event) =>
+                  setWithMat(event.target.checked)
+                }
+              />
+              {" "}Add mat (+20%)
+            </label>
+
+            {withMat && selectedFrame && (
+              <p>
+                Mat opening: {selectedFrame.matOpeningWidthCm} ×{" "}
+                {selectedFrame.matOpeningHeightCm} cm
+              </p>
+            )}
+          </div>
+
           <div className="price-details" aria-live="polite">
             <h2>
               Price:{" "}
@@ -266,7 +318,10 @@ export default function App() {
           <article
             className="animal-card"
             key={animal.id}
-            onClick={() => setSelectedAnimal(animal)}
+            onClick={() => {
+              setSelectedAnimal(animal);
+              setWithMat(false);
+            }}
           >
             <img
               src={`/animal-images/${animal.slug}.webp`}
