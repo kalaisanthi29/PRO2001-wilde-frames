@@ -57,6 +57,9 @@ export default function App() {
   const [selectedMaterialId, setSelectedMaterialId] = useState("");
   const [withMat, setWithMat] = useState(false);
 
+  const [cartMessage, setCartMessage] = useState("");
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
+
   const selectedFrame = frameSpecifications.find(
     (frame) => frame.id === selectedFrameId
   );
@@ -117,12 +120,57 @@ export default function App() {
       .catch((error) => console.error("Error loading prices:", error));
   }, []);
 
+  async function addToCart() {
+    if (
+      !selectedAnimal ||
+      !selectedFrame ||
+      !selectedMaterial ||
+      isAddingToCart
+    ) {
+      return;
+    }
+
+    setIsAddingToCart(true);
+    setCartMessage("");
+
+    try {
+      const response = await fetch("/api/add-frame-to-cart", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          animalId: selectedAnimal.id,
+          frameSpecId: selectedFrame.id,
+          frameMaterialId: selectedMaterial.id,
+          withMat: withMat,
+          quantity: 1,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not add frame to cart");
+      }
+
+      setCartMessage("Frame added to cart!");
+    } catch (error) {
+      console.error("Error adding frame to cart:", error);
+      setCartMessage("Could not add frame. Please try again.");
+    } finally {
+      setIsAddingToCart(false);
+    }
+  }
+
   if (selectedAnimal) {
     return (
       <main>
         <button
           className="back-button"
-          onClick={() => setSelectedAnimal(null)}
+          disabled={isAddingToCart}
+          onClick={() => {
+            setSelectedAnimal(null);
+            setCartMessage("");
+          }}
         >
           ← Back to gallery
         </button>
@@ -197,9 +245,11 @@ export default function App() {
             <select
               id="frame-size"
               value={selectedFrameId}
-              onChange={(event) =>
-                setSelectedFrameId(event.target.value)
-              }
+              disabled={isAddingToCart}
+              onChange={(event) => {
+                setSelectedFrameId(event.target.value);
+                setCartMessage("");
+              }}
             >
               {frameSpecifications.map((frame) => (
                 <option key={frame.id} value={frame.id}>
@@ -234,9 +284,11 @@ export default function App() {
             <select
               id="frame-material"
               value={selectedMaterialId}
-              onChange={(event) =>
-                setSelectedMaterialId(event.target.value)
-              }
+              disabled={isAddingToCart}
+              onChange={(event) => {
+                setSelectedMaterialId(event.target.value);
+                setCartMessage("");
+              }}
             >
               {frameMaterials.map((material) => (
                 <option key={material.id} value={material.id}>
@@ -260,9 +312,11 @@ export default function App() {
                 id="with-mat"
                 type="checkbox"
                 checked={withMat}
-                onChange={(event) =>
-                  setWithMat(event.target.checked)
-                }
+                disabled={isAddingToCart}
+                onChange={(event) => {
+                  setWithMat(event.target.checked);
+                  setCartMessage("");
+                }}
               />
               {" "}Add mat (+20%)
             </label>
@@ -282,6 +336,23 @@ export default function App() {
                 ? finalPrice.toFixed(2)
                 : "Unavailable"}
             </h2>
+
+            <button
+              type="button"
+              onClick={addToCart}
+              disabled={
+                isAddingToCart ||
+                !selectedFrame ||
+                !selectedMaterial ||
+                finalPrice === null
+              }
+            >
+              {isAddingToCart ? "Adding..." : "Add to cart"}
+            </button>
+
+            {cartMessage && (
+              <p role="status">{cartMessage}</p>
+            )}
           </div>
         </section>
       </main>
@@ -321,6 +392,7 @@ export default function App() {
             onClick={() => {
               setSelectedAnimal(animal);
               setWithMat(false);
+              setCartMessage("");
             }}
           >
             <img
