@@ -39,6 +39,30 @@ type FramePrice = {
   basePrice: number;
 };
 
+type CartItem = {
+  itemType: "ITEM";
+  orderLineId: number;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  withMat: number;
+  animalName: string;
+  animalSlug: string;
+  frameSpecName: string;
+  materialName: string;
+  frameWidthCm: number;
+  frameHeightCm: number;
+};
+
+type CartTotal = {
+  itemType: "TOTAL";
+  orderId: number;
+  quantity: number;
+  totalPrice: number;
+};
+
+type CartResponse = CartItem | CartTotal;
+
 export default function App() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
@@ -59,6 +83,12 @@ export default function App() {
 
   const [cartMessage, setCartMessage] = useState("");
   const [isAddingToCart, setIsAddingToCart] = useState(false);
+
+  const [showCart, setShowCart] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartTotal, setCartTotal] = useState<CartTotal | null>(null);
+  const [isCartBusy, setIsCartBusy] = useState(false);
+  const [cartError, setCartError] = useState("");
 
   const selectedFrame = frameSpecifications.find(
     (frame) => frame.id === selectedFrameId
@@ -120,6 +150,61 @@ export default function App() {
       .catch((error) => console.error("Error loading prices:", error));
   }, []);
 
+  // The API returns item rows and a separate total row.
+  async function loadCart() {
+    const response = await fetch("/api/frame-cart", {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error("Could not load cart");
+    }
+
+    const data = await response.json();
+
+    if (Array.isArray(data)) {
+      const rows: CartResponse[] = data;
+
+      setCartItems(
+        rows.filter(
+          (row): row is CartItem => row.itemType === "ITEM"
+        )
+      );
+
+      setCartTotal(
+        rows.find(
+          (row): row is CartTotal => row.itemType === "TOTAL"
+        ) ?? null
+      );
+    } else if (data?.status === "The cart is empty.") {
+      setCartItems([]);
+      setCartTotal(null);
+    } else {
+      throw new Error("Unexpected cart response");
+    }
+  }
+
+  useEffect(() => {
+    loadCart().catch((error) => {
+      console.error("Error loading cart:", error);
+    });
+  }, []);
+
+  async function openCart() {
+    setShowCart(true);
+    setIsCartBusy(true);
+    setCartError("");
+
+    try {
+      await loadCart();
+    } catch (error) {
+      console.error("Error loading cart:", error);
+      setCartError("Could not load the cart. Please try again.");
+    } finally {
+      setIsCartBusy(false);
+    }
+  }
+
   async function addToCart() {
     if (
       !selectedAnimal ||
@@ -153,12 +238,234 @@ export default function App() {
       }
 
       setCartMessage("Frame added to cart!");
+
+      try {
+        await loadCart();
+      } catch (error) {
+        console.error("Error refreshing cart:", error);
+        setCartMessage(
+          "Frame added. Open the cart to refresh its contents."
+        );
+      }
     } catch (error) {
       console.error("Error adding frame to cart:", error);
       setCartMessage("Could not add frame. Please try again.");
     } finally {
       setIsAddingToCart(false);
     }
+  }
+
+  // Refresh the cart after each change to use the backend totals.
+  async function changeCart(
+    url: string,
+    method: "PUT" | "DELETE",
+    body?: { orderLineId: number; quantity: number }
+  ) {
+    if (isCartBusy) {
+      return;
+    }
+
+    setIsCartBusy(true);
+    setCartError("");
+
+    try {
+      const response = await fetch(url, {
+        method,
+        ...(body
+          ? {
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(body),
+            }
+          : {}),
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not update cart");
+      }
+
+      await loadCart();
+    } catch (error) {
+      console.error("Error updating cart:", error);
+      setCartError(
+        "Could not confirm the cart update. Please refresh the cart."
+      );
+    } finally {
+      setIsCartBusy(false);
+    }
+  }
+
+  function updateQuantity(orderLineId: number, quantity: number) {
+    if (quantity < 1 || !Number.isInteger(quantity)) {
+      return;
+    }
+
+    return changeCart("/api/update-frame-in-cart", "PUT", {
+      orderLineId,
+      quantity,
+    });
+  }
+
+  function removeItem(orderLineId: number) {
+    return changeCart(
+      `/api/remove-frame-from-cart/${orderLineId}`,
+      "DELETE"
+    );
+  }
+
+  function clearCart() {
+    return changeCart("/api/frame-cart", "DELETE");
+  }
+
+  if (showCart) {
+    return (
+      <main>
+        <button
+          className="back-button"
+          disabled={isCartBusy}
+          onClick={() => setShowCart(false)}
+        >
+          ← Continue shopping
+        </button>
+
+        <h1>Shopping cart</h1>
+
+        {isCartBusy && (
+          <p role="status">Updating cart...</p>
+        )}
+
+        {cartError && (
+          <div role="alert">
+            <p>{cartError}</p>
+            <button
+              type="button"
+              onClick={openCart}
+              disabled={isCartBusy}
+            >
+              Refresh cart
+            </button>
+          </div>
+        )}
+
+        {!isCartBusy &&
+          !cartError &&
+          cartItems.length === 0 && (
+            <p>Your shopping cart is empty.</p>
+          )}
+
+        <section className="cart-items">
+          {cartItems.map((item) => (
+            <article
+              className="cart-item"
+              key={item.orderLineId}
+            >
+              <img
+                src={`/animal-images/${item.animalSlug}.webp`}
+                alt={item.animalName}
+                style={{
+                  width: "120px",
+                  maxWidth: "100%",
+                  height: "auto",
+                }}
+              />
+
+              <h2>{item.animalName}</h2>
+
+              <p>Frame: {item.frameSpecName}</p>
+
+              <p>
+                Dimensions: {item.frameWidthCm} ×{" "}
+                {item.frameHeightCm} cm
+              </p>
+
+              <p>Material: {item.materialName}</p>
+              <p>Mat: {item.withMat ? "Yes" : "No"}</p>
+              <p>Unit price: {item.unitPrice.toFixed(2)}</p>
+
+              <div className="quantity-controls">
+                <button
+                  type="button"
+                  aria-label={`Decrease quantity of ${item.animalName}`}
+                  disabled={
+                    isCartBusy ||
+                    Boolean(cartError) ||
+                    item.quantity <= 1
+                  }
+                  onClick={() =>
+                    updateQuantity(
+                      item.orderLineId,
+                      item.quantity - 1
+                    )
+                  }
+                >
+                  −
+                </button>
+
+                <span> Quantity: {item.quantity} </span>
+
+                <button
+                  type="button"
+                  aria-label={`Increase quantity of ${item.animalName}`}
+                  disabled={isCartBusy || Boolean(cartError)}
+                  onClick={() =>
+                    updateQuantity(
+                      item.orderLineId,
+                      item.quantity + 1
+                    )
+                  }
+                >
+                  +
+                </button>
+              </div>
+
+              <p>
+                <strong>
+                  Subtotal: {item.totalPrice.toFixed(2)}
+                </strong>
+              </p>
+
+              <button
+                type="button"
+                disabled={isCartBusy || Boolean(cartError)}
+                onClick={() => removeItem(item.orderLineId)}
+              >
+                Remove item
+              </button>
+
+              <hr />
+            </article>
+          ))}
+        </section>
+
+        {cartItems.length > 0 && (
+          <section className="cart-summary">
+            <h2>Order summary</h2>
+
+            <p>Total items: {cartTotal?.quantity ?? 0}</p>
+
+            <h3>
+              Total:{" "}
+              {cartTotal
+                ? cartTotal.totalPrice.toFixed(2)
+                : "Unavailable"}
+            </h3>
+
+            <button
+              type="button"
+              disabled={isCartBusy || Boolean(cartError)}
+              onClick={() => {
+                if (window.confirm("Empty your shopping cart?")) {
+                  clearCart();
+                }
+              }}
+            >
+              Clear cart
+            </button>
+          </section>
+        )}
+      </main>
+    );
   }
 
   if (selectedAnimal) {
@@ -173,6 +480,14 @@ export default function App() {
           }}
         >
           ← Back to gallery
+        </button>
+
+        <button
+          type="button"
+          disabled={isAddingToCart}
+          onClick={openCart}
+        >
+          View cart ({cartTotal?.quantity ?? 0})
         </button>
 
         <h1>{selectedAnimal.name}</h1>
@@ -362,6 +677,11 @@ export default function App() {
   return (
     <main>
       <h1>Wilde Frames</h1>
+
+      <button type="button" onClick={openCart}>
+        View cart ({cartTotal?.quantity ?? 0})
+      </button>
+
       <p>Discover beautiful animal photography for your home.</p>
 
       <div className="category-filter">
