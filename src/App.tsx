@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useParams, useNavigate, useMatch, Link } from "react-router-dom";
+import { translations, type Language } from "./locales/translations";
 import FramePreview from "./components/FramePreview";
 import { MAX_CROP, frameCrop, orientFrame } from "./components/frameCompatibility";
 
@@ -50,6 +51,8 @@ type CartItem = {
   withMat: number;
   animalName: string;
   animalSlug: string;
+  frameSpecId?: string;
+  frameMaterialId?: string;
   frameSpecName: string;
   imageAspectRatio: number;
   imageAreaWidthCm: number;
@@ -84,6 +87,7 @@ function Shop() {
   const { lang } = useParams();
   const navigate = useNavigate();
   const language = lang === "no" || lang === "sv" ? lang : "en";
+  const t = translations[language];
   const productMatch = useMatch("/:lang/animal/:slug");
   const showCart = Boolean(useMatch("/:lang/cart"));
   const galleryMatch = useMatch("/:lang");
@@ -160,38 +164,46 @@ function Shop() {
         );
 
   useEffect(() => {
-    fetch("/api/en/animals")
+    document.documentElement.lang = language;
+    setSelectedCategory("All");
+    setAnimalsLoaded(false);
+    setAnimalsError(false);
+    let active = true;
+    fetch(`/api/${language}/animals`)
       .then((response) => response.json())
       .then((data: Animal[]) => {
         if (!Array.isArray(data)) throw new Error("Invalid animal data");
+        if (!active) return;
         setAnimals(data);
         setAnimalsLoaded(true);
       })
       .catch((error) => {
         console.error("Error loading animals:", error);
-        setAnimalsError(true);
+        if (active) setAnimalsError(true);
       });
 
-    fetch("/api/en/frameSpecifications")
+    fetch(`/api/${language}/frameSpecifications`)
       .then((response) => response.json())
       .then((data: FrameSpecification[]) => {
-        setFrameSpecifications(data);
+        if (active) setFrameSpecifications(data);
       })
       .catch((error) => console.error("Error loading frames:", error));
 
-    fetch("/api/en/frameMaterials")
+    fetch(`/api/${language}/frameMaterials`)
       .then((response) => response.json())
       .then((data: FrameMaterial[]) => {
+        if (!active) return;
         setFrameMaterials(data);
-        setSelectedMaterialId(data[0]?.id ?? "");
+        setSelectedMaterialId((previous) => previous || data[0]?.id || "");
       })
       .catch((error) => console.error("Error loading materials:", error));
 
     fetch("/api/framePricing")
       .then((response) => response.json())
-      .then((data: FramePrice[]) => setFramePrices(data))
+      .then((data: FramePrice[]) => { if (active) setFramePrices(data); })
       .catch((error) => console.error("Error loading prices:", error));
-  }, []);
+    return () => { active = false; };
+  }, [language]);
 
   // The API returns item rows and a separate total row.
   async function loadCart() {
@@ -241,7 +253,7 @@ function Shop() {
       await loadCart();
     } catch (error) {
       console.error("Error loading cart:", error);
-      setCartError("Could not load the cart. Please try again.");
+      setCartError(t.cartError);
     } finally {
       setIsCartBusy(false);
     }
@@ -279,19 +291,19 @@ function Shop() {
         throw new Error("Could not add frame to cart");
       }
 
-      setCartMessage("Frame added to cart!");
+      setCartMessage(t.added);
 
       try {
         await loadCart();
       } catch (error) {
         console.error("Error refreshing cart:", error);
         setCartMessage(
-          "Frame added. Open the cart to refresh its contents."
+          t.addedRefresh
         );
       }
     } catch (error) {
       console.error("Error adding frame to cart:", error);
-      setCartMessage("Could not add frame. Please try again.");
+      setCartMessage(t.addError);
     } finally {
       setIsAddingToCart(false);
     }
@@ -331,7 +343,7 @@ function Shop() {
     } catch (error) {
       console.error("Error updating cart:", error);
       setCartError(
-        "Could not confirm the cart update. Please refresh the cart."
+        t.updateError
       );
     } finally {
       setIsCartBusy(false);
@@ -374,23 +386,39 @@ function Shop() {
     navigate(`/${language}/cart`);
   }
 
+  const languageSelector = (
+    <label>
+      {t.language}{" "}
+      <select value={language} disabled={isAddingToCart || isCartBusy} onChange={(event) => {
+        const next = event.target.value as Language;
+        setCartMessage("");
+        setCartError("");
+        navigate(`/${next}${showCart ? "/cart" : slug ? `/animal/${slug}` : ""}`);
+      }}>
+        <option value="en">English</option>
+        <option value="no">Norsk</option>
+        <option value="sv">Svenska</option>
+      </select>
+    </label>
+  );
+
   if (lang !== language) return <Navigate to="/en" replace />;
 
   if (showCart) {
     return (
-      <main>
+      <main>{languageSelector}
         <button
           className="back-button"
           disabled={isCartBusy}
           onClick={() => navigate(`/${language}`)}
         >
-          ← Continue shopping
+          ← {t.continueShopping}
         </button>
 
-        <h1>Shopping cart</h1>
+        <h1>{t.cart}</h1>
 
         {isCartBusy && (
-          <p role="status">Updating cart...</p>
+          <p role="status">{t.updating}</p>
         )}
 
         {cartError && (
@@ -401,7 +429,7 @@ function Shop() {
               onClick={refreshCart}
               disabled={isCartBusy}
             >
-              Refresh cart
+              {t.refresh}
             </button>
           </div>
         )}
@@ -409,7 +437,7 @@ function Shop() {
         {!isCartBusy &&
           !cartError &&
           cartItems.length === 0 && (
-            <p>Your shopping cart is empty.</p>
+            <p>{t.empty}</p>
           )}
 
         <section className="cart-items">
@@ -430,23 +458,23 @@ function Shop() {
                 }}
               />
 
-              <h2>{item.animalName}</h2>
+              <h2>{animals.find((animal) => animal.slug === item.animalSlug)?.name ?? item.animalName}</h2>
 
-              <p>Frame: {item.frameSpecName}{frame.rotated ? " (rotated)" : ""}</p>
+              <p>{t.frame}: {frameSpecifications.find((spec) => spec.id === item.frameSpecId)?.name ?? item.frameSpecName}{frame.rotated ? ` (${t.rotated})` : ""}</p>
 
               <p>
-                Dimensions: {frame.frameWidthCm} ×{" "}
+                {t.dimensions}: {frame.frameWidthCm} ×{" "}
                 {frame.frameHeightCm} cm
               </p>
 
-              <p>Material: {item.materialName}</p>
-              <p>Mat: {item.withMat ? "Yes" : "No"}</p>
-              <p>Unit price: {item.unitPrice.toFixed(2)}</p>
+              <p>{t.material}: {frameMaterials.find((material) => material.id === item.frameMaterialId)?.name ?? item.materialName}</p>
+              <p>{t.mat}: {item.withMat ? t.yes : t.no}</p>
+              <p>{t.unitPrice}: {item.unitPrice.toFixed(2)}</p>
 
               <div className="quantity-controls">
                 <button
                   type="button"
-                  aria-label={`Decrease quantity of ${item.animalName}`}
+                  aria-label={`${t.decrease} ${item.animalName}`}
                   disabled={
                     isCartBusy ||
                     Boolean(cartError) ||
@@ -462,11 +490,11 @@ function Shop() {
                   −
                 </button>
 
-                <span> Quantity: {item.quantity} </span>
+                <span> {t.quantity}: {item.quantity} </span>
 
                 <button
                   type="button"
-                  aria-label={`Increase quantity of ${item.animalName}`}
+                  aria-label={`${t.increase} ${item.animalName}`}
                   disabled={isCartBusy || Boolean(cartError)}
                   onClick={() =>
                     updateQuantity(
@@ -481,7 +509,7 @@ function Shop() {
 
               <p>
                 <strong>
-                  Subtotal: {item.totalPrice.toFixed(2)}
+                  {t.subtotal}: {item.totalPrice.toFixed(2)}
                 </strong>
               </p>
 
@@ -490,7 +518,7 @@ function Shop() {
                 disabled={isCartBusy || Boolean(cartError)}
                 onClick={() => removeItem(item.orderLineId)}
               >
-                Remove item
+                {t.remove}
               </button>
 
               <hr />
@@ -501,27 +529,27 @@ function Shop() {
 
         {cartItems.length > 0 && (
           <section className="cart-summary">
-            <h2>Order summary</h2>
+            <h2>{t.summary}</h2>
 
-            <p>Total items: {cartTotal?.quantity ?? 0}</p>
+            <p>{t.totalItems}: {cartTotal?.quantity ?? 0}</p>
 
             <h3>
-              Total:{" "}
+              {t.total}:{" "}
               {cartTotal
                 ? cartTotal.totalPrice.toFixed(2)
-                : "Unavailable"}
+                : t.unavailable}
             </h3>
 
             <button
               type="button"
               disabled={isCartBusy || Boolean(cartError)}
               onClick={() => {
-                if (window.confirm("Empty your shopping cart?")) {
+                if (window.confirm(t.confirmClear)) {
                   clearCart();
                 }
               }}
             >
-              Clear cart
+              {t.clear}
             </button>
           </section>
         )}
@@ -531,16 +559,16 @@ function Shop() {
 
   if (productMatch && !selectedAnimal) {
     return (
-      <main>
-        <Link to={`/${language}`}>Back to gallery</Link>
-        <p role="status">{animalsError ? "Could not load animals." : animalsLoaded ? "Animal not found." : "Loading animal..."}</p>
+      <main>{languageSelector}
+        <Link to={`/${language}`}>{t.gallery}</Link>
+        <p role="status">{animalsError ? t.loadAnimalsError : animalsLoaded ? t.animalNotFound : t.loadingAnimal}</p>
       </main>
     );
   }
 
   if (selectedAnimal) {
     return (
-      <main>
+      <main>{languageSelector}
         <button
           className="back-button"
           disabled={isAddingToCart}
@@ -549,7 +577,7 @@ function Shop() {
             setCartMessage("");
           }}
         >
-          ← Back to gallery
+          ← {t.gallery}
         </button>
 
         <button
@@ -557,7 +585,7 @@ function Shop() {
           disabled={isAddingToCart}
           onClick={openCart}
         >
-          View cart ({cartTotal?.quantity ?? 0})
+          {t.viewCart} ({cartTotal?.quantity ?? 0})
         </button>
 
         <h1>{selectedAnimal.name}</h1>
@@ -570,20 +598,20 @@ function Shop() {
         />
 
         <p>{selectedAnimal.description}</p>
-        <p>Category: {selectedAnimal.category}</p>
+        <p>{t.category}: {selectedAnimal.category}</p>
 
         <section className="frame-options">
-          <h2>Customise your frame</h2>
+          <h2>{t.customise}</h2>
           <p role="status">
             {frameSpecifications.length === 0
-              ? "Frame options are not available yet."
+              ? t.framesUnavailable
               : compatibleFrames.length === 0
-                ? "No compatible frames with this mat setting. Try changing the mat option or choosing another image."
-                : `${compatibleFrames.length} compatible frame options (maximum 20% cropping).`}
+                ? t.noMatch
+                : `${compatibleFrames.length} ${t.compatible}`}
           </p>
 
           <div>
-            <label htmlFor="frame-size">Frame size: </label>
+            <label htmlFor="frame-size">{t.frameSize}: </label>
 
             <select
               id="frame-size"
@@ -595,11 +623,11 @@ function Shop() {
               }}
             >
               {compatibleFrames.length === 0 && (
-                <option value="">No compatible frames</option>
+                <option value="">{t.noFrames}</option>
               )}
               {compatibleFrames.map((frame) => (
                 <option key={frame.id} value={frame.id}>
-                  {frame.name}{frame.rotated ? " (rotated)" : ""} ({frame.frameWidthCm} ×{" "}
+                  {frame.name}{frame.rotated ? ` (${t.rotated})` : ""} ({frame.frameWidthCm} ×{" "}
                   {frame.frameHeightCm} cm)
                 </option>
               ))}
@@ -609,16 +637,16 @@ function Shop() {
           {selectedFrame && (
             <div className="frame-details">
               <p>{selectedFrame.description}</p>
-              <p>Orientation: {selectedFrame.frameWidthCm === selectedFrame.frameHeightCm ? "Square" : selectedFrame.frameWidthCm > selectedFrame.frameHeightCm ? "Landscape" : "Portrait"}</p>
-              <p>Estimated image crop: {(frameCrop(selectedAnimal, selectedFrame, withMat) * 100).toFixed(1)}%</p>
+              <p>{t.orientation}: {selectedFrame.frameWidthCm === selectedFrame.frameHeightCm ? t.square : selectedFrame.frameWidthCm > selectedFrame.frameHeightCm ? t.landscape : t.portrait}</p>
+              <p>{t.crop}: {(frameCrop(selectedAnimal, selectedFrame, withMat) * 100).toFixed(1)}%</p>
 
               <p>
-                Frame dimensions: {selectedFrame.frameWidthCm} ×{" "}
+                {t.frameDimensions}: {selectedFrame.frameWidthCm} ×{" "}
                 {selectedFrame.frameHeightCm} cm
               </p>
 
               <p>
-                Image area: {selectedFrame.imageAreaWidthCm} ×{" "}
+                {t.imageArea}: {selectedFrame.imageAreaWidthCm} ×{" "}
                 {selectedFrame.imageAreaHeightCm} cm
               </p>
             </div>
@@ -626,7 +654,7 @@ function Shop() {
 
           <div>
             <label htmlFor="frame-material">
-              Frame material:{" "}
+              {t.frameMaterial}:{" "}
             </label>
 
             <select
@@ -648,9 +676,9 @@ function Shop() {
 
           {selectedMaterial && (
             <div className="material-details">
-              <p>Material: {selectedMaterial.material}</p>
-              <p>Colour: {selectedMaterial.color}</p>
-              <p>Style: {selectedMaterial.style}</p>
+              <p>{t.material}: {selectedMaterial.material}</p>
+              <p>{t.colour}: {selectedMaterial.color}</p>
+              <p>{t.style}: {selectedMaterial.style}</p>
             </div>
           )}
 
@@ -666,12 +694,12 @@ function Shop() {
                   setCartMessage("");
                 }}
               />
-              {" "}Add mat (+20%)
+              {" "}{t.addMat}
             </label>
 
             {withMat && selectedFrame && (
               <p>
-                Mat opening: {selectedFrame.matOpeningWidthCm} ×{" "}
+                {t.matOpening}: {selectedFrame.matOpeningWidthCm} ×{" "}
                 {selectedFrame.matOpeningHeightCm} cm
               </p>
             )}
@@ -679,10 +707,10 @@ function Shop() {
 
           <div className="price-details" aria-live="polite">
             <h2>
-              Price:{" "}
+              {t.price}:{" "}
               {finalPrice !== null
                 ? finalPrice.toFixed(2)
-                : "Unavailable"}
+                : t.unavailable}
             </h2>
 
             <button
@@ -695,7 +723,7 @@ function Shop() {
                 finalPrice === null
               }
             >
-              {isAddingToCart ? "Adding..." : "Add to cart"}
+              {isAddingToCart ? t.adding : t.add}
             </button>
 
             {cartMessage && (
@@ -708,21 +736,21 @@ function Shop() {
   }
 
   if (!galleryMatch) {
-    return <main><h1>Page not found</h1><Link to={`/${language}`}>Back to gallery</Link></main>;
+    return <main>{languageSelector}<h1>{t.notFound}</h1><Link to={`/${language}`}>{t.gallery}</Link></main>;
   }
 
   return (
-    <main>
+    <main>{languageSelector}
       <h1>Wilde Frames</h1>
 
       <button type="button" onClick={openCart}>
-        View cart ({cartTotal?.quantity ?? 0})
+        {t.viewCart} ({cartTotal?.quantity ?? 0})
       </button>
 
-      <p>Discover beautiful animal photography for your home.</p>
+      <p>{t.intro}</p>
 
       <div className="category-filter">
-        <label htmlFor="category">Filter by category: </label>
+        <label htmlFor="category">{t.filter}: </label>
 
         <select
           id="category"
@@ -731,14 +759,14 @@ function Shop() {
         >
           {categories.map((category) => (
             <option key={category} value={category}>
-              {category}
+              {category === "All" ? t.all : category}
             </option>
           ))}
         </select>
       </div>
 
       <p className="results-count">
-        Showing {filteredAnimals.length} animals
+        {t.showing} {filteredAnimals.length} {t.animals}
       </p>
 
       <section className="animal-gallery">
