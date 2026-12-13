@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Routes, Route, Navigate, useParams, useNavigate, useMatch, Link } from "react-router-dom";
 import FramePreview from "./components/FramePreview";
 import { MAX_CROP, frameCrop, orientFrame } from "./components/frameCompatibility";
 
@@ -70,8 +71,27 @@ type CartTotal = {
 type CartResponse = CartItem | CartTotal;
 
 export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/en" replace />} />
+      <Route path="/:lang/*" element={<Shop />} />
+      <Route path="*" element={<Navigate to="/en" replace />} />
+    </Routes>
+  );
+}
+
+function Shop() {
+  const { lang } = useParams();
+  const navigate = useNavigate();
+  const language = lang === "no" || lang === "sv" ? lang : "en";
+  const productMatch = useMatch("/:lang/animal/:slug");
+  const showCart = Boolean(useMatch("/:lang/cart"));
+  const galleryMatch = useMatch("/:lang");
+  const slug = productMatch?.params.slug;
+  const [animalsLoaded, setAnimalsLoaded] = useState(false);
+  const [animalsError, setAnimalsError] = useState(false);
   const [animals, setAnimals] = useState<Animal[]>([]);
-  const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
+  const selectedAnimal = animals.find((animal) => animal.slug === slug);
   const [selectedCategory, setSelectedCategory] = useState("All");
 
   const [frameSpecifications, setFrameSpecifications] =
@@ -90,7 +110,6 @@ export default function App() {
   const [cartMessage, setCartMessage] = useState("");
   const [isAddingToCart, setIsAddingToCart] = useState(false);
 
-  const [showCart, setShowCart] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartTotal, setCartTotal] = useState<CartTotal | null>(null);
   const [isCartBusy, setIsCartBusy] = useState(false);
@@ -143,8 +162,15 @@ export default function App() {
   useEffect(() => {
     fetch("/api/en/animals")
       .then((response) => response.json())
-      .then((data: Animal[]) => setAnimals(data))
-      .catch((error) => console.error("Error loading animals:", error));
+      .then((data: Animal[]) => {
+        if (!Array.isArray(data)) throw new Error("Invalid animal data");
+        setAnimals(data);
+        setAnimalsLoaded(true);
+      })
+      .catch((error) => {
+        console.error("Error loading animals:", error);
+        setAnimalsError(true);
+      });
 
     fetch("/api/en/frameSpecifications")
       .then((response) => response.json())
@@ -207,8 +233,7 @@ export default function App() {
     });
   }, []);
 
-  async function openCart() {
-    setShowCart(true);
+  async function refreshCart() {
     setIsCartBusy(true);
     setCartError("");
 
@@ -335,13 +360,29 @@ export default function App() {
     return changeCart("/api/frame-cart", "DELETE");
   }
 
+  useEffect(() => {
+    setSelectedFrameId("");
+    setWithMat(false);
+    setCartMessage("");
+  }, [slug]);
+
+  useEffect(() => {
+    if (showCart) void refreshCart();
+  }, [showCart]);
+
+  function openCart() {
+    navigate(`/${language}/cart`);
+  }
+
+  if (lang !== language) return <Navigate to="/en" replace />;
+
   if (showCart) {
     return (
       <main>
         <button
           className="back-button"
           disabled={isCartBusy}
-          onClick={() => setShowCart(false)}
+          onClick={() => navigate(`/${language}`)}
         >
           ← Continue shopping
         </button>
@@ -357,7 +398,7 @@ export default function App() {
             <p>{cartError}</p>
             <button
               type="button"
-              onClick={openCart}
+              onClick={refreshCart}
               disabled={isCartBusy}
             >
               Refresh cart
@@ -488,6 +529,15 @@ export default function App() {
     );
   }
 
+  if (productMatch && !selectedAnimal) {
+    return (
+      <main>
+        <Link to={`/${language}`}>Back to gallery</Link>
+        <p role="status">{animalsError ? "Could not load animals." : animalsLoaded ? "Animal not found." : "Loading animal..."}</p>
+      </main>
+    );
+  }
+
   if (selectedAnimal) {
     return (
       <main>
@@ -495,7 +545,7 @@ export default function App() {
           className="back-button"
           disabled={isAddingToCart}
           onClick={() => {
-            setSelectedAnimal(null);
+            navigate(`/${language}`);
             setCartMessage("");
           }}
         >
@@ -657,6 +707,10 @@ export default function App() {
     );
   }
 
+  if (!galleryMatch) {
+    return <main><h1>Page not found</h1><Link to={`/${language}`}>Back to gallery</Link></main>;
+  }
+
   return (
     <main>
       <h1>Wilde Frames</h1>
@@ -692,18 +746,13 @@ export default function App() {
           <article
             className="animal-card"
             key={animal.id}
-            onClick={() => {
-              setSelectedAnimal(animal);
-              setSelectedFrameId("");
-              setWithMat(false);
-              setCartMessage("");
-            }}
+            onClick={() => navigate(`/${language}/animal/${animal.slug}`)}
           >
             <img
               src={`/animal-images/${animal.slug}.webp`}
               alt={animal.name}
             />
-            <h2>{animal.name}</h2>
+            <h2><Link to={`/${language}/animal/${animal.slug}`} onClick={(event) => event.stopPropagation()}>{animal.name}</Link></h2>
             <p>{animal.category}</p>
           </article>
         ))}
