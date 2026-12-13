@@ -63,6 +63,24 @@ type CartTotal = {
 
 type CartResponse = CartItem | CartTotal;
 
+const MAX_CROP = 0.2;
+
+// Fraction of the original image lost when filling the opening.
+function cropFraction(imageRatio: number, openingRatio: number) {
+  if (!Number.isFinite(imageRatio) || !Number.isFinite(openingRatio) ||
+      imageRatio <= 0 || openingRatio <= 0) {
+    return 1;
+  }
+  return 1 - Math.min(imageRatio, openingRatio) /
+    Math.max(imageRatio, openingRatio);
+}
+
+function frameCrop(animal: Animal, frame: FrameSpecification, withMat: boolean) {
+  const width = withMat ? frame.matOpeningWidthCm : frame.imageAreaWidthCm;
+  const height = withMat ? frame.matOpeningHeightCm : frame.imageAreaHeightCm;
+  return cropFraction(animal.imageAspectRatio, width / height);
+}
+
 export default function App() {
   const [animals, setAnimals] = useState<Animal[]>([]);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
@@ -90,16 +108,28 @@ export default function App() {
   const [isCartBusy, setIsCartBusy] = useState(false);
   const [cartError, setCartError] = useState("");
 
-  const selectedFrame = frameSpecifications.find(
+  const compatibleFrames = selectedAnimal
+    ? frameSpecifications.filter(
+        (frame) => frameCrop(selectedAnimal, frame, withMat) <= MAX_CROP + 1e-9
+      )
+    : [];
+
+  // Keep the selection if it still fits, otherwise use the closest match.
+  const selectedFrame = compatibleFrames.find(
     (frame) => frame.id === selectedFrameId
-  );
+  ) ?? (selectedAnimal
+    ? [...compatibleFrames].sort(
+        (a, b) => frameCrop(selectedAnimal, a, withMat) -
+          frameCrop(selectedAnimal, b, withMat)
+      )[0]
+    : undefined);
 
   const selectedMaterial = frameMaterials.find(
     (material) => material.id === selectedMaterialId
   );
 
   const selectedPrice = framePrices.find(
-    (price) => price.frameSpecId === selectedFrameId
+    (price) => price.frameSpecId === selectedFrame?.id
   );
 
   // Adding a mat increases the frame price by 20%.
@@ -132,7 +162,6 @@ export default function App() {
       .then((response) => response.json())
       .then((data: FrameSpecification[]) => {
         setFrameSpecifications(data);
-        setSelectedFrameId(data[0]?.id ?? "");
       })
       .catch((error) => console.error("Error loading frames:", error));
 
@@ -492,6 +521,7 @@ export default function App() {
 
         <h1>{selectedAnimal.name}</h1>
 
+        {selectedFrame ? (
         <div
           className="frame-preview"
           style={{
@@ -548,25 +578,43 @@ export default function App() {
           </div>
         </div>
 
+        ) : (
+          <img
+            src={`/animal-images/${selectedAnimal.slug}.webp`}
+            alt={selectedAnimal.name}
+            style={{ width: "300px", maxWidth: "100%", height: "auto" }}
+          />
+        )}
+
         <p>{selectedAnimal.description}</p>
         <p>Category: {selectedAnimal.category}</p>
 
         <section className="frame-options">
           <h2>Customise your frame</h2>
+          <p role="status">
+            {frameSpecifications.length === 0
+              ? "Frame options are not available yet."
+              : compatibleFrames.length === 0
+                ? "No compatible frames with this mat setting. Try changing the mat option or choosing another image."
+                : `${compatibleFrames.length} compatible frame options (maximum 20% cropping).`}
+          </p>
 
           <div>
             <label htmlFor="frame-size">Frame size: </label>
 
             <select
               id="frame-size"
-              value={selectedFrameId}
-              disabled={isAddingToCart}
+              value={selectedFrame?.id ?? ""}
+              disabled={isAddingToCart || compatibleFrames.length === 0}
               onChange={(event) => {
                 setSelectedFrameId(event.target.value);
                 setCartMessage("");
               }}
             >
-              {frameSpecifications.map((frame) => (
+              {compatibleFrames.length === 0 && (
+                <option value="">No compatible frames</option>
+              )}
+              {compatibleFrames.map((frame) => (
                 <option key={frame.id} value={frame.id}>
                   {frame.name} ({frame.frameWidthCm} ×{" "}
                   {frame.frameHeightCm} cm)
@@ -578,6 +626,7 @@ export default function App() {
           {selectedFrame && (
             <div className="frame-details">
               <p>{selectedFrame.description}</p>
+              <p>Estimated image crop: {(frameCrop(selectedAnimal, selectedFrame, withMat) * 100).toFixed(1)}%</p>
 
               <p>
                 Frame dimensions: {selectedFrame.frameWidthCm} ×{" "}
@@ -711,6 +760,7 @@ export default function App() {
             key={animal.id}
             onClick={() => {
               setSelectedAnimal(animal);
+              setSelectedFrameId("");
               setWithMat(false);
               setCartMessage("");
             }}
