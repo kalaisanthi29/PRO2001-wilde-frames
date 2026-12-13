@@ -1,5 +1,6 @@
-
 import { useEffect, useState } from "react";
+import FramePreview from "./components/FramePreview";
+import { MAX_CROP, frameCrop, orientFrame } from "./components/frameCompatibility";
 
 type Animal = {
   id: number;
@@ -49,6 +50,11 @@ type CartItem = {
   animalName: string;
   animalSlug: string;
   frameSpecName: string;
+  imageAspectRatio: number;
+  imageAreaWidthCm: number;
+  imageAreaHeightCm: number;
+  matOpeningWidthCm: number;
+  matOpeningHeightCm: number;
   materialName: string;
   frameWidthCm: number;
   frameHeightCm: number;
@@ -62,24 +68,6 @@ type CartTotal = {
 };
 
 type CartResponse = CartItem | CartTotal;
-
-const MAX_CROP = 0.2;
-
-// Fraction of the original image lost when filling the opening.
-function cropFraction(imageRatio: number, openingRatio: number) {
-  if (!Number.isFinite(imageRatio) || !Number.isFinite(openingRatio) ||
-      imageRatio <= 0 || openingRatio <= 0) {
-    return 1;
-  }
-  return 1 - Math.min(imageRatio, openingRatio) /
-    Math.max(imageRatio, openingRatio);
-}
-
-function frameCrop(animal: Animal, frame: FrameSpecification, withMat: boolean) {
-  const width = withMat ? frame.matOpeningWidthCm : frame.imageAreaWidthCm;
-  const height = withMat ? frame.matOpeningHeightCm : frame.imageAreaHeightCm;
-  return cropFraction(animal.imageAspectRatio, width / height);
-}
 
 export default function App() {
   const [animals, setAnimals] = useState<Animal[]>([]);
@@ -109,7 +97,7 @@ export default function App() {
   const [cartError, setCartError] = useState("");
 
   const compatibleFrames = selectedAnimal
-    ? frameSpecifications.filter(
+    ? frameSpecifications.map((frame) => orientFrame(frame, selectedAnimal.imageAspectRatio, withMat)).filter(
         (frame) => frameCrop(selectedAnimal, frame, withMat) <= MAX_CROP + 1e-9
       )
     : [];
@@ -384,7 +372,9 @@ export default function App() {
           )}
 
         <section className="cart-items">
-          {cartItems.map((item) => (
+          {cartItems.map((item) => {
+            const frame = orientFrame(item, item.imageAspectRatio, Boolean(item.withMat));
+            return (
             <article
               className="cart-item"
               key={item.orderLineId}
@@ -401,11 +391,11 @@ export default function App() {
 
               <h2>{item.animalName}</h2>
 
-              <p>Frame: {item.frameSpecName}</p>
+              <p>Frame: {item.frameSpecName}{frame.rotated ? " (rotated)" : ""}</p>
 
               <p>
-                Dimensions: {item.frameWidthCm} ×{" "}
-                {item.frameHeightCm} cm
+                Dimensions: {frame.frameWidthCm} ×{" "}
+                {frame.frameHeightCm} cm
               </p>
 
               <p>Material: {item.materialName}</p>
@@ -464,7 +454,8 @@ export default function App() {
 
               <hr />
             </article>
-          ))}
+          );
+          })}
         </section>
 
         {cartItems.length > 0 && (
@@ -521,70 +512,12 @@ export default function App() {
 
         <h1>{selectedAnimal.name}</h1>
 
-        {selectedFrame ? (
-        <div
-          className="frame-preview"
-          style={{
-            width: selectedFrame
-              ? `${selectedFrame.frameWidthCm * 6}px`
-              : "300px",
-            maxWidth: "100%",
-            aspectRatio: selectedFrame
-              ? selectedFrame.frameWidthCm /
-                selectedFrame.frameHeightCm
-              : selectedAnimal.imageAspectRatio,
-            boxSizing: "border-box",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background:
-              selectedMaterial?.cssBackground ?? "#222",
-            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
-          }}
-        >
-          <div
-            style={{
-              width: selectedFrame
-                ? `${(selectedFrame.imageAreaWidthCm /
-                    selectedFrame.frameWidthCm) * 100}%`
-                : "92%",
-              aspectRatio: selectedFrame
-                ? selectedFrame.imageAreaWidthCm /
-                  selectedFrame.imageAreaHeightCm
-                : selectedAnimal.imageAspectRatio,
-              backgroundColor: withMat ? "#f8f8f4" : "#222",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              overflow: "hidden",
-            }}
-          >
-            <img
-              src={`/animal-images/${selectedAnimal.slug}.webp`}
-              alt={selectedAnimal.name}
-              style={{
-                display: "block",
-                width: withMat && selectedFrame
-                  ? `${(selectedFrame.matOpeningWidthCm /
-                      selectedFrame.imageAreaWidthCm) * 100}%`
-                  : "100%",
-                height: withMat && selectedFrame
-                  ? `${(selectedFrame.matOpeningHeightCm /
-                      selectedFrame.imageAreaHeightCm) * 100}%`
-                  : "100%",
-                objectFit: "cover",
-              }}
-            />
-          </div>
-        </div>
-
-        ) : (
-          <img
-            src={`/animal-images/${selectedAnimal.slug}.webp`}
-            alt={selectedAnimal.name}
-            style={{ width: "300px", maxWidth: "100%", height: "auto" }}
-          />
-        )}
+        <FramePreview
+          animal={selectedAnimal}
+          frame={selectedFrame}
+          background={selectedMaterial?.cssBackground}
+          withMat={withMat}
+        />
 
         <p>{selectedAnimal.description}</p>
         <p>Category: {selectedAnimal.category}</p>
@@ -616,7 +549,7 @@ export default function App() {
               )}
               {compatibleFrames.map((frame) => (
                 <option key={frame.id} value={frame.id}>
-                  {frame.name} ({frame.frameWidthCm} ×{" "}
+                  {frame.name}{frame.rotated ? " (rotated)" : ""} ({frame.frameWidthCm} ×{" "}
                   {frame.frameHeightCm} cm)
                 </option>
               ))}
@@ -626,6 +559,7 @@ export default function App() {
           {selectedFrame && (
             <div className="frame-details">
               <p>{selectedFrame.description}</p>
+              <p>Orientation: {selectedFrame.frameWidthCm === selectedFrame.frameHeightCm ? "Square" : selectedFrame.frameWidthCm > selectedFrame.frameHeightCm ? "Landscape" : "Portrait"}</p>
               <p>Estimated image crop: {(frameCrop(selectedAnimal, selectedFrame, withMat) * 100).toFixed(1)}%</p>
 
               <p>
