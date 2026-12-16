@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Routes, Route, Navigate, useParams, useNavigate, useMatch, Link } from "react-router-dom";
 import { translations, type Language } from "./locales/translations";
 import FramePreview from "./components/FramePreview";
@@ -119,6 +119,23 @@ function Shop() {
   const [isCartBusy, setIsCartBusy] = useState(false);
   const [cartError, setCartError] = useState("");
 
+  // Reset selections when the route changes, before rendering the new page.
+  const [previousLanguage, setPreviousLanguage] = useState(language);
+  const [previousSlug, setPreviousSlug] = useState(slug);
+  if (previousLanguage !== language) {
+    setPreviousLanguage(language);
+    setSelectedCategory("All");
+    setAnimalsLoaded(false);
+    setAnimalsError(false);
+    setAnimals([]);
+  }
+  if (previousSlug !== slug) {
+    setPreviousSlug(slug);
+    setSelectedFrameId("");
+    setWithMat(false);
+    setCartMessage("");
+  }
+
   const compatibleFrames = selectedAnimal
     ? frameSpecifications.map((frame) => orientFrame(frame, selectedAnimal.imageAspectRatio, withMat)).filter(
         (frame) => frameCrop(selectedAnimal, frame, withMat) <= MAX_CROP + 1e-9
@@ -165,9 +182,6 @@ function Shop() {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    setSelectedCategory("All");
-    setAnimalsLoaded(false);
-    setAnimalsError(false);
     let active = true;
     fetch(`/api/${language}/animals`)
       .then((response) => response.json())
@@ -206,7 +220,7 @@ function Shop() {
   }, [language]);
 
   // The API returns item rows and a separate total row.
-  async function loadCart() {
+  const loadCart = useCallback(async () => {
     const response = await fetch("/api/frame-cart", {
       cache: "no-store",
     });
@@ -237,18 +251,11 @@ function Shop() {
     } else {
       throw new Error("Unexpected cart response");
     }
-  }
-
-  useEffect(() => {
-    loadCart().catch((error) => {
-      console.error("Error loading cart:", error);
-    });
   }, []);
 
-  async function refreshCart() {
+  const refreshCart = useCallback(async () => {
     setIsCartBusy(true);
     setCartError("");
-
     try {
       await loadCart();
     } catch (error) {
@@ -257,7 +264,21 @@ function Shop() {
     } finally {
       setIsCartBusy(false);
     }
-  }
+  }, [loadCart, t.cartError]);
+
+  useEffect(() => {
+    // Schedule the request and cancel it if the route changes first.
+    const timer = window.setTimeout(() => {
+      if (showCart) {
+        void refreshCart();
+      } else {
+        void loadCart().catch((error) => {
+          console.error("Error loading cart:", error);
+        });
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [showCart, loadCart, refreshCart]);
 
   async function addToCart() {
     if (
@@ -371,16 +392,6 @@ function Shop() {
   function clearCart() {
     return changeCart("/api/frame-cart", "DELETE");
   }
-
-  useEffect(() => {
-    setSelectedFrameId("");
-    setWithMat(false);
-    setCartMessage("");
-  }, [slug]);
-
-  useEffect(() => {
-    if (showCart) void refreshCart();
-  }, [showCart]);
 
   function openCart() {
     navigate(`/${language}/cart`);
