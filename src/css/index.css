@@ -95,3 +95,76 @@ main > p {
   outline: 3px solid #d4a84b;
   outline-offset: 3px;
 }
+
+button,
+select {
+  font: inherit;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+button {
+  background-color: #315c46;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #244735;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+select {
+  background-color: white;
+  color: #252525;
+  border: 1px solid #767676;
+  padding: 8px 12px;
+  max-width: 100%;
+}
+
+button:focus-visible,
+select:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #315c46;
+  outline-offset: 3px;
+}
+
+.animal-card a {
+  color: #315c46;
+}
+
+input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #315c46;
+  vertical-align: middle;
+}
+
+@media (max-width: 480px) {
+  select {
+    max-width: 100%;
+  }
+
+  .back-button {
+    margin-top: 12px;
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .back-button {
+    margin-left: 8px;
+  }
+
+  main > p {
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+}
