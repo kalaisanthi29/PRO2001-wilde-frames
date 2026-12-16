@@ -1,75 +1,117 @@
-# React + TypeScript + Vite
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+# Wilde Frames
 
-Currently, two official plugins are available:
+Wilde Frames is an interactive web application developed as part of my PRO2001 project assignment at Oslo Nye Fagskole.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The application allows users to browse animal photographs, customise picture frames and add their selected products to a shopping cart.
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Animal gallery with category filtering.
+- Individual animal product pages.
+- Frame size and material selection.
+- Automatic frame compatibility and orientation calculations.
+- Maximum image cropping limit of 20%.
+- Interactive frame preview with an optional mat.
+- Automatic price calculation.
+- Shopping cart with quantity controls and item removal.
+- English, Norwegian and Swedish language options.
+- Responsive layouts for mobile, tablet and desktop.
+- Keyboard navigation and visible focus indicators.
 
-## Expanding the ESLint configuration
+## Technologies
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- React
+- TypeScript
+- Vite
+- React Router
+- CSS
+- React Rapide
+- Vitest
+- React Testing Library
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Installation
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+The project was developed and tested using Node.js v24.9.0.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Clone the repository:
 
+```bash
+git clone https://github.com/kalaisanthi29/PRO2001-wilde-frames.git
+cd PRO2001-wilde-frames
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Install the dependencies:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm ci
 ```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open the local URL displayed in the terminal.
+
+## Production build
+
+To create a production build:
+
+```bash
+npm run build
+```
+
+## Testing
+
+Run the automated tests:
+
+```bash
+npm run test:run
+```
+
+The project contains 17 automated tests:
+
+- 5 image cropping tests.
+- 5 frame orientation tests.
+- 2 mat compatibility tests.
+- 5 FramePreview component tests.
+
+All 17 tests passed during development.
+
+I also manually tested frame customisation, price calculations, shopping cart functionality, language switching and responsive layouts.
+
+## Responsive design
+
+The gallery adapts to different screen sizes using CSS Grid and media queries.
+
+- Desktop: three columns.
+- Tablet: two columns.
+- Mobile: one column.
+
+The application was manually tested using Chrome Developer Tools and a desktop browser.
+
+## Accessibility
+
+I included visible keyboard focus indicators, alternative text for animal images and larger interactive controls to improve accessibility.
+
+I tested keyboard navigation through the gallery, product customisation and shopping cart.
+
+The gallery, product page and shopping cart each received an accessibility score of 100 in Chrome Lighthouse during testing.
+
+These results are based on selected automated and manual checks rather than a full accessibility audit.
+
+## Known limitations
+
+An npm security audit identified vulnerabilities in some project dependencies. I updated the available dependencies using npm audit fix, which resolved the reported critical vulnerability.
+
+Eight vulnerabilities remained after the update, including vulnerabilities associated with React Rapide and its dependencies. I avoided forced dependency updates because they could affect the functionality of the project.
+
+All automated tests and the production build passed after the dependency updates.
+
+## Author
+
+Shanti
+
+PRO2001, Oslo Nye Fagskole
