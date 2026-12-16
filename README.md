@@ -108,10 +108,10 @@ An npm security audit identified vulnerabilities in some project dependencies. I
 
 Eight vulnerabilities remained after the update, including vulnerabilities associated with React Rapide and its dependencies. I avoided forced dependency updates because they could affect the functionality of the project.
 
-All automated tests and the production build passed after the dependency updates.
+All automated tests and the production build passed after the dependency updates. A separate security audit of the production dependencies using npm audit --omit=dev reported no vulnerabilities.
 
 ## Author
 
-Shanti
+Kalaisanthi Kalaiselvan
 
 PRO2001, Oslo Nye Fagskole
